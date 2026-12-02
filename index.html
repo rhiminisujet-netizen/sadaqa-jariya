@@ -86,7 +86,7 @@ a.lnk,button.lnk{color:#0f6b4f;background:none;border:0;padding:0;text-decoratio
   </div>
   <div id="v_mine" style="display:none"></div>
   <div class="note" style="margin-top:14px">
-    لا نطلب اسما ولا هاتفا. هويتك في التطبيق مجهولة ومحفوظة في هذا المتصفح، فإذا مسحت بيانات المتصفح فقدت الوصول إلى عطائك الحالي. يمكنك <button class="lnk" id="saveBtn">حفظ حسابك ببريدك</button> أو <button class="lnk" id="loginBtn">تسجيل الدخول ببريدك</button>. البريد يستعمل لتسجيل الدخول فقط.
+    لا نطلب اسما ولا هاتفا. هويتك في التطبيق مجهولة ومحفوظة في هذا المتصفح، فإذا مسحت بيانات المتصفح فقدت الوصول إلى عطائك الحالي. لتحتفظ بعطائك عند تغيير الجهاز: <button class="lnk" id="saveBtn">احفظ رمز الاسترجاع</button> أو <button class="lnk" id="loginBtn">استرجع حسابك بالرمز</button>.
   </div>
 </div>
 <footer>صدقة جارية · «إذا مات ابن آدم انقطع عمله إلا من ثلاث: صدقة جارية...» (رواه مسلم)</footer>
@@ -105,17 +105,6 @@ function modal(html){return new Promise(res=>{$("mbox").innerHTML=html;$("modal"
 async function ask(title,ph,max){return modal(`<b>${esc(title)}</b><textarea id="mi" rows="3" maxlength="${max}" placeholder="${esc(ph)}"></textarea><div class="note">لا تكتب رقم هاتف أو عنوان بيت أو رابطا.</div><div class="row"><button class="primary" data-a="ok">إرسال</button><button data-a="no">إلغاء</button></div>`)}
 let sess=null;try{sess=JSON.parse(localStorage.getItem("sj_sess")||"null")}catch(e){}
 const store=()=>localStorage.setItem("sj_sess",JSON.stringify(sess));
-async function takeHash(){
-  if(!location.hash.includes("access_token"))return;
-  const p=new URLSearchParams(location.hash.slice(1));
-  const at=p.get("access_token"),rt=p.get("refresh_token");
-  history.replaceState(null,"",location.pathname);
-  if(!at)return;
-  const r=await fetch(SB+"/auth/v1/user",{headers:{apikey:KEY,Authorization:"Bearer "+at}});
-  if(!r.ok)return;
-  const u=await r.json();
-  sess={access_token:at,refresh_token:rt,expires_at:Number(p.get("expires_at"))||Math.floor(Date.now()/1000)+3000,user:u};store();toast("تم تسجيل الدخول.");
-}
 async function auth(){
   if(sess&&sess.expires_at*1000>Date.now()+60000)return;
   let r;
@@ -219,19 +208,16 @@ $("termsBtn").onclick=()=>modal(`<b>الشروط والأمان</b><div class="n
 4. من ينشر عطاء فهو يقر أنه يملكه ويتحمل مسؤولية محتواه وصورته. لا تنشر صور وجوه أو وثائق أو أرقام أو عناوين.<br>
 5. سلامتك: التقِ في مكان عام ومزدحم نهارا، أخبر شخصا بمكانك، لا تعط رقمك أو عنوانك، افحص الغرض قبل أخذه، ولا تدفع أي مبلغ لأي أحد.<br>
 6. الإبلاغ: اضغط «إبلاغ» على أي عطاء مخالف. يخفى العطاء تلقائيا بعد عدة بلاغات ونحذف المخالف. نحتفظ بحق حذف أي محتوى ومنع أي مستخدم.<br>
-7. الخصوصية: لا نجمع اسمك ولا هاتفك ولا موقعك. هويتك رقم مجهول. إذا حفظت حسابك بالبريد فنستعمله لتسجيل الدخول فقط ولا نشاركه.<br>
+7. الخصوصية: لا نجمع اسمك ولا هاتفك ولا موقعك. هويتك رقم مجهول. لا نطلب بريدا ولا أي بيانات تعريف.<br>
 8. هذه نسخة تجريبية وقد تتوقف أو تتغير في أي وقت.</div><div class="row"><button class="primary" data-a="ok">حسنا</button></div>`);
 $("saveBtn").onclick=async()=>{
-  const m=await modal(`<b>حفظ الحساب ببريدك</b><div class="note">نرسل رابط تأكيد. بعده تستطيع الدخول من أي جهاز وتحتفظ بعطائك. البريد لتسجيل الدخول فقط.</div><input id="mi" type="email" placeholder="you@example.com" dir="ltr"><div class="row"><button class="primary" data-a="ok">إرسال</button><button data-a="no">إلغاء</button></div>`);
-  if(!m)return;
-  try{await auth();const r=await fetch(SB+"/auth/v1/user?redirect_to="+encodeURIComponent(location.origin+location.pathname),{method:"PUT",headers:{apikey:KEY,Authorization:"Bearer "+sess.access_token,"Content-Type":"application/json"},body:JSON.stringify({email:m.trim()})});
-    if(!r.ok)throw new Error(await r.text());toast("تم إرسال رابط التأكيد إلى بريدك.")}catch(e){toast("تعذر الإرسال. تحقق من البريد أو حاول لاحقا.")}
+  try{const c=await api("rpc/make_code",{method:"POST",body:{}});
+  modal(`<b>رمز الاسترجاع</b><div class="note">احفظ هذا الرمز في مكان آمن (ملاحظات هاتفك). من يملكه يستطيع نقل عطائك وطلباتك إلى جهازه. لا تشاركه. إذا ضغطت الزر مرة أخرى يصير الرمز القديم غير صالح.</div><textarea readonly rows="1" dir="ltr" onclick="this.select()">${esc(c)}</textarea><div class="row"><button class="primary" data-a="ok">حسنا</button></div>`)}catch(e){toast("تعذر إنشاء الرمز.")}
 };
 $("loginBtn").onclick=async()=>{
-  const m=await modal(`<b>تسجيل الدخول ببريدك</b><div class="note">للحسابات التي حفظتها ببريد. نرسل رابط دخول.</div><input id="mi" type="email" placeholder="you@example.com" dir="ltr"><div class="row"><button class="primary" data-a="ok">إرسال</button><button data-a="no">إلغاء</button></div>`);
-  if(!m)return;
-  try{const r=await fetch(SB+"/auth/v1/otp?redirect_to="+encodeURIComponent(location.origin+location.pathname),{method:"POST",headers:{apikey:KEY,"Content-Type":"application/json"},body:JSON.stringify({email:m.trim(),create_user:false})});
-    if(!r.ok)throw new Error();toast("إن كان هذا البريد محفوظا فقد أرسلنا إليه رابط الدخول.")}catch(e){toast("تعذر الإرسال. حاول لاحقا.")}
+  const m=await modal(`<b>استرجاع الحساب</b><div class="note">الصق رمز الاسترجاع الذي حفظته. سينقل عطاءك وطلباتك السابقة إلى هذا الجهاز.</div><input id="mi" dir="ltr" placeholder="الرمز" maxlength="40"><div class="row"><button class="primary" data-a="ok">استرجاع</button><button data-a="no">إلغاء</button></div>`);
+  if(!m||!m.trim())return;
+  try{await api("rpc/claim_code",{method:"POST",body:{c:m.trim()}});toast("تم استرجاع حسابك.");load()}catch(e){toast(String(e.message).includes("bad_code")?"الرمز غير صحيح أو استُعمل من قبل.":"تعذر الاسترجاع.")}
 };
 function resize(file){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const s=Math.min(1,800/Math.max(img.width,img.height));const c=document.createElement("canvas");c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext("2d").drawImage(img,0,0,c.width,c.height);c.toBlob(b=>b?res(b):rej(),"image/jpeg",0.7)};img.onerror=rej;img.src=URL.createObjectURL(file)})}
 $("form").onsubmit=async e=>{e.preventDefault();
@@ -245,7 +231,7 @@ $("form").onsubmit=async e=>{e.preventDefault();
     $("form").reset();$("form").classList.remove("show");$("city").value="";load();toast("تم النشر. جزاك الله خيرا.");
   }catch(err){toast(String(err.message)==="photo"||String(err.message)==="big"?"تعذر رفع الصورة. جرب صورة أخرى.":errMsg(err))}
   btn.disabled=false};
-takeHash().then(load);
+load();
 </script>
 </body>
 </html>
