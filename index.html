@@ -92,9 +92,9 @@ async function auth(){
 }
 async function api(path,opt={}){
   await auth();
-  const r=await fetch(SB+"/rest/v1/"+path,{method:opt.method||"GET",headers:{apikey:KEY,Authorization:"Bearer "+sess.access_token,"Content-Type":"application/json",Prefer:"return=representation"},body:opt.body?JSON.stringify(opt.body):undefined});
+  const r=await fetch(SB+"/rest/v1/"+path,{method:opt.method||"GET",headers:{apikey:KEY,Authorization:"Bearer "+sess.access_token,"Content-Type":"application/json",Prefer:opt.min?"return=minimal":"return=representation"},body:opt.body?JSON.stringify(opt.body):undefined});
   if(!r.ok){const t=await r.text();throw new Error(t)}
-  return r.status===204?null:r.json();
+  const t=await r.text();return t?JSON.parse(t):null;
 }
 const fill=(el,arr)=>{el.innerHTML=arr.map(([v,l])=>`<option value="${v}">${l}</option>`).join("")};
 fill($("city"),CITIES.map(c=>[c==="كل المدن"?"":c,c]));
@@ -130,7 +130,7 @@ async function want(id){
 async function report(id){
   const m=prompt("سبب الإبلاغ (بيع، احتيال، محتوى غير لائق...):","");
   if(m===null)return;
-  try{await api("reports",{method:"POST",body:{item_id:id,reason:m.slice(0,200)}});toast("شكرا، تم الإبلاغ.");load()}
+  try{await api("reports",{method:"POST",min:true,body:{item_id:id,reason:m.slice(0,200)}});toast("شكرا، تم الإبلاغ.");load()}
   catch(e){toast("لقد أبلغت عن هذا العطاء من قبل.")}
 }
 async function give(id){
