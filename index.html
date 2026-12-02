@@ -17,20 +17,25 @@ select,input,textarea,button{font:inherit;padding:10px;border-radius:10px;border
 .bar select{flex:1;min-width:120px}
 button{cursor:pointer}
 .primary{background:#0f6b4f;color:#fff;border:0;font-weight:bold}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+.tabs button{flex:1}
+.tabs button.on{background:#0f6b4f;color:#fff;border-color:#0f6b4f}
 .card{background:#fff;border-radius:14px;padding:14px;margin-bottom:10px;box-shadow:0 1px 4px #0001;display:flex;gap:12px}
 .ico{font-size:34px;width:56px;height:56px;background:#e6f2ec;border-radius:12px;display:flex;align-items:center;justify-content:center;flex:none}
 .card h3{margin:0 0 4px;font-size:17px}
 .meta{font-size:13px;color:#5b6b63}
 .tag{display:inline-block;background:#e6f2ec;color:#0f6b4f;border-radius:20px;padding:2px 10px;font-size:12px;margin-inline-end:6px}
 .tag.done{background:#eee;color:#777}
-.act{margin-top:8px;display:flex;gap:8px}
+.act{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap}
 .act button{padding:7px 14px;font-size:14px}
+.sub{background:#f4f7f5;border-radius:10px;padding:8px;margin-top:8px;font-size:13px}
 .ayah{background:#fff8e6;border-right:4px solid #d4a017;padding:10px 12px;border-radius:10px;font-size:14px;margin-bottom:12px}
 form{background:#fff;border-radius:14px;padding:14px;display:none;flex-direction:column;gap:10px;margin-bottom:12px}
 form.show{display:flex}
 .note{font-size:12px;color:#5b6b63}
 footer{text-align:center;font-size:12px;color:#5b6b63;padding:16px}
 .empty{text-align:center;color:#777;padding:30px}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#1d2b25;color:#fff;padding:10px 16px;border-radius:20px;display:none;font-size:14px;max-width:90%}
 </style>
 </head>
 <body>
@@ -40,64 +45,131 @@ footer{text-align:center;font-size:12px;color:#5b6b63;padding:16px}
 </header>
 <div class="wrap">
   <div class="ayah">«وَتَعَاوَنُوا عَلَى الْبِرِّ وَالتَّقْوَىٰ» (المائدة: 2)</div>
-  <div class="bar">
-    <select id="city"></select>
-    <select id="cat"></select>
-    <button class="primary" id="addBtn">+ أضف شيئا للعطاء</button>
+  <div class="tabs">
+    <button id="t_all" class="on">الكل</button>
+    <button id="t_mine">عطائي وطلباتي</button>
   </div>
-  <form id="form">
-    <input id="f_title" placeholder="ماذا تعطي؟ (مثال: معطف رجالي)" required>
-    <select id="f_cat"></select>
-    <select id="f_city"></select>
-    <textarea id="f_desc" rows="2" placeholder="وصف قصير (الحالة، الكمية...)"></textarea>
-    <div class="note">لا تكتب رقم هاتفك أو عنوانك هنا. التواصل يتم داخل التطبيق فقط، والتسليم في مكان عام.</div>
-    <button class="primary" type="submit">نشر</button>
-  </form>
-  <div id="list"></div>
+  <div id="v_all">
+    <div class="bar">
+      <select id="city"></select>
+      <select id="cat"></select>
+      <button class="primary" id="addBtn">+ أضف شيئا للعطاء</button>
+    </div>
+    <form id="form">
+      <input id="f_title" placeholder="ماذا تعطي؟ (مثال: معطف رجالي)" required maxlength="80">
+      <select id="f_cat"></select>
+      <select id="f_city"></select>
+      <textarea id="f_desc" rows="2" maxlength="300" placeholder="وصف قصير (الحالة، الكمية...)"></textarea>
+      <div class="note">لا تكتب رقم هاتفك أو عنوانك هنا. التواصل يتم داخل التطبيق فقط، والتسليم في مكان عام.</div>
+      <button class="primary" type="submit">نشر</button>
+    </form>
+    <div id="list"></div>
+  </div>
+  <div id="v_mine" style="display:none"></div>
   <div class="note" style="margin-top:14px">
-    للعطاء المجاني فقط، لا بيع ولا مقابل مادي. نسخة تجريبية: البيانات محفوظة في جهازك فقط.
+    للعطاء المجاني فقط، لا بيع ولا مقابل مادي. لا نطلب اسما ولا بريدا ولا رقم هاتف. هويتك في التطبيق مجهولة ومحفوظة في هذا المتصفح، فإذا مسحت بيانات المتصفح فقدت الوصول إلى عطائك الحالي.
   </div>
 </div>
 <footer>صدقة جارية · «إذا مات ابن آدم انقطع عمله إلا من ثلاث: صدقة جارية...» (رواه مسلم)</footer>
+<div id="toast"></div>
 <script>
+const SB="https://blrtukejcqpilrqtlsgd.supabase.co", KEY="sb_publishable_P1E884kNvX4aEXZIdU-opA_MJB1PmiI";
 const CITIES=["كل المدن","فاس","الرباط","الدار البيضاء","مراكش","طنجة","مكناس","وجدة","أكادير","تطوان","القنيطرة","تازة","سلا"];
 const CATS={"clothes":["👕","ملابس"],"food":["🍞","طعام"],"home":["🛋️","أثاث ومنزل"],"kids":["🧸","أطفال"],"books":["📚","كتب ودراسة"],"other":["🎁","أخرى"]};
-const KEY="sadaqa_v1";
-const demo=[
- {id:1,t:"معطف شتوي رجالي (مقاس L)",c:"clothes",city:"فاس",d:"حالة جيدة جدا.",s:"open",r:0},
- {id:2,t:"كيس دقيق وزيت وسكر",c:"food",city:"الرباط",d:"للأسر المحتاجة، متوفر الآن.",s:"open",r:2},
- {id:3,t:"كتب مدرسية السنة الثالثة إعدادي",c:"books",city:"فاس",d:"مجموعة كاملة.",s:"open",r:1},
- {id:4,t:"سرير أطفال خشبي",c:"kids",city:"مراكش",d:"نظيف، بدون مرتبة.",s:"open",r:0},
- {id:5,t:"بطانيات (4 قطع)",c:"home",city:"فاس",d:"جديدة تقريبا.",s:"open",r:3},
- {id:6,t:"ملابس أطفال 5 إلى 8 سنوات",c:"clothes",city:"طنجة",d:"كيس كبير.",s:"given",r:1}
-];
-let items=JSON.parse(localStorage.getItem(KEY)||"null")||demo;
-const save=()=>localStorage.setItem(KEY,JSON.stringify(items));
-const fill=(el,arr)=>{el.innerHTML=arr.map(([v,l])=>`<option value="${v}">${l}</option>`).join("")};
-fill(city,CITIES.map(c=>[c==="كل المدن"?"":c,c]));
-fill(cat,[["","كل الأصناف"],...Object.entries(CATS).map(([k,v])=>[k,v[0]+" "+v[1]])]);
-fill(f_cat,Object.entries(CATS).map(([k,v])=>[k,v[0]+" "+v[1]]));
-fill(f_city,CITIES.slice(1).map(c=>[c,c]));
-city.value="فاس";
-function esc(s){return s.replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]))}
-function render(){
-  const list=items.filter(i=>(!city.value||i.city===city.value)&&(!cat.value||i.c===cat.value));
-  document.getElementById("list").innerHTML=list.length?list.map(i=>`
-  <div class="card"><div class="ico">${CATS[i.c][0]}</div><div style="flex:1">
-    <h3>${esc(i.t)}</h3>
-    <div class="meta"><span class="tag${i.s==="given"?" done":""}">${i.s==="given"?"تم العطاء":"متاح"}</span>📍 ${i.city} · ${i.r} طلب</div>
-    <div class="meta">${esc(i.d||"")}</div>
-    ${i.s==="open"?`<div class="act"><button class="primary" onclick="want(${i.id})">أحتاجه</button><button onclick="give(${i.id})">تم العطاء</button></div>`:""}
-  </div></div>`).join(""):'<div class="empty">لا يوجد شيء في هذه المدينة بعد. كن أول من يعطي.</div>';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
+function toast(t){const e=$("toast");e.textContent=t;e.style.display="block";setTimeout(()=>e.style.display="none",3500)}
+let sess=JSON.parse(localStorage.getItem("sj_sess")||"null");
+async function auth(){
+  if(sess&&sess.expires_at*1000>Date.now()+60000)return;
+  let r;
+  if(sess&&sess.refresh_token){
+    r=await fetch(SB+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:{apikey:KEY,"Content-Type":"application/json"},body:JSON.stringify({refresh_token:sess.refresh_token})});
+  }
+  if(!r||!r.ok){r=await fetch(SB+"/auth/v1/signup",{method:"POST",headers:{apikey:KEY,"Content-Type":"application/json"},body:JSON.stringify({data:{}})});}
+  if(!r.ok)throw new Error("auth");
+  sess=await r.json();localStorage.setItem("sj_sess",JSON.stringify(sess));
 }
-function want(id){const i=items.find(x=>x.id===id);i.r++;save();render();alert("تم إرسال طلبك. (في النسخة الكاملة يصل إشعار لصاحب العطاء ويتواصل معك داخل التطبيق)")}
-function give(id){items.find(x=>x.id===id).s="given";save();render()}
-addBtn.onclick=()=>form.classList.toggle("show");
-form.onsubmit=e=>{e.preventDefault();
-  items.unshift({id:Date.now(),t:f_title.value.trim(),c:f_cat.value,city:f_city.value,d:f_desc.value.trim(),s:"open",r:0});
-  save();form.reset();form.classList.remove("show");city.value="";render();};
-city.onchange=cat.onchange=render;
-render();
+async function api(path,opt={}){
+  await auth();
+  const r=await fetch(SB+"/rest/v1/"+path,{method:opt.method||"GET",headers:{apikey:KEY,Authorization:"Bearer "+sess.access_token,"Content-Type":"application/json",Prefer:"return=representation"},body:opt.body?JSON.stringify(opt.body):undefined});
+  if(!r.ok){const t=await r.text();throw new Error(t)}
+  return r.status===204?null:r.json();
+}
+const fill=(el,arr)=>{el.innerHTML=arr.map(([v,l])=>`<option value="${v}">${l}</option>`).join("")};
+fill($("city"),CITIES.map(c=>[c==="كل المدن"?"":c,c]));
+fill($("cat"),[["","كل الأصناف"],...Object.entries(CATS).map(([k,v])=>[k,v[0]+" "+v[1]])]);
+fill($("f_cat"),Object.entries(CATS).map(([k,v])=>[k,v[0]+" "+v[1]]));
+fill($("f_city"),CITIES.slice(1).map(c=>[c,c]));
+$("city").value="فاس";
+async function load(){
+  let q="items?select=*&order=created_at.desc&limit=100";
+  if($("city").value)q+="&city=eq."+encodeURIComponent($("city").value);
+  if($("cat").value)q+="&category=eq."+$("cat").value;
+  $("list").innerHTML='<div class="empty">جار التحميل...</div>';
+  try{
+    const items=await api(q);
+    $("list").innerHTML=items.length?items.map(card).join(""):'<div class="empty">لا يوجد شيء في هذه المدينة بعد. كن أول من يعطي.</div>';
+  }catch(e){$("list").innerHTML='<div class="empty">تعذر التحميل. حاول مرة أخرى.</div>'}
+}
+function card(i){
+  const mine=sess&&sess.user&&sess.user.id===i.owner;
+  return `<div class="card"><div class="ico">${CATS[i.category][0]}</div><div style="flex:1">
+  <h3>${esc(i.title)}</h3>
+  <div class="meta"><span class="tag${i.status==="given"?" done":""}">${i.status==="given"?"تم العطاء":"متاح"}</span>📍 ${esc(i.city)} · ${i.request_count} طلب${mine?" · عطاؤك":""}</div>
+  <div class="meta">${esc(i.descr)}</div>
+  ${i.status==="open"?`<div class="act">${mine?`<button onclick="give('${i.id}')">تم العطاء</button>`:`<button class="primary" onclick="want('${i.id}')">أحتاجه</button>`}${mine?"":`<button onclick="report('${i.id}')">⚠️ إبلاغ</button>`}</div>`:""}
+  </div></div>`;
+}
+async function want(id){
+  const m=prompt("اكتب رسالة قصيرة لصاحب العطاء (بدون رقم هاتف أو عنوان):","");
+  if(m===null)return;
+  try{await api("requests",{method:"POST",body:{item_id:id,message:m.slice(0,300)}});toast("تم إرسال طلبك. ستجد الرد في تبويب «عطائي وطلباتي».");load()}
+  catch(e){toast(String(e.message).includes("duplicate")?"لقد أرسلت طلبا لهذا العطاء من قبل.":"تعذر الإرسال.")}
+}
+async function report(id){
+  const m=prompt("سبب الإبلاغ (بيع، احتيال، محتوى غير لائق...):","");
+  if(m===null)return;
+  try{await api("reports",{method:"POST",body:{item_id:id,reason:m.slice(0,200)}});toast("شكرا، تم الإبلاغ.");load()}
+  catch(e){toast("لقد أبلغت عن هذا العطاء من قبل.")}
+}
+async function give(id){
+  try{await api("items?id=eq."+id,{method:"PATCH",body:{status:"given"}});load();mine()}catch(e){toast("تعذر التحديث.")}
+}
+async function reply(id){
+  const m=prompt("ردك (مكان وزمان تسليم في مكان عام، بدون عنوان البيت):","");
+  if(!m)return;
+  try{await api("requests?id=eq."+id,{method:"PATCH",body:{reply:m.slice(0,300)}});toast("تم إرسال الرد.");mine()}catch(e){toast("تعذر الإرسال.")}
+}
+async function mine(){
+  const v=$("v_mine");v.innerHTML='<div class="empty">جار التحميل...</div>';
+  try{
+    await auth();const uid=sess.user.id;
+    const items=await api("items?select=*&owner=eq."+uid+"&order=created_at.desc");
+    const reqs=await api("requests?select=*,items(title,city)&order=created_at.desc");
+    let h="<h3>عطائي</h3>";
+    h+=items.length?items.map(i=>{
+      const rs=reqs.filter(r=>r.item_id===i.id);
+      return `<div class="card"><div class="ico">${CATS[i.category][0]}</div><div style="flex:1"><h3>${esc(i.title)}</h3>
+      <div class="meta">${i.status==="given"?"تم العطاء":"متاح"} · ${esc(i.city)}${i.hidden?" · مخفي بسبب الإبلاغات":""}</div>
+      ${rs.map(r=>`<div class="sub">طلب: ${esc(r.message)||"(بدون رسالة)"}${r.reply?`<br>ردك: ${esc(r.reply)}`:`<br><button onclick="reply('${r.id}')">رد</button>`}</div>`).join("")}
+      ${i.status==="open"?`<div class="act"><button onclick="give('${i.id}')">تم العطاء</button></div>`:""}</div></div>`}).join(""):'<div class="empty">لم تضف شيئا بعد.</div>';
+    const my=reqs.filter(r=>r.requester===uid);
+    h+="<h3>طلباتي</h3>";
+    h+=my.length?my.map(r=>`<div class="card"><div style="flex:1"><h3>${esc(r.items&&r.items.title)}</h3><div class="meta">📍 ${esc(r.items&&r.items.city)}</div>
+      <div class="sub">${r.reply?`رد صاحب العطاء: ${esc(r.reply)}`:"في انتظار الرد"}</div></div></div>`).join(""):'<div class="empty">لم ترسل أي طلب بعد.</div>';
+    v.innerHTML=h;
+  }catch(e){v.innerHTML='<div class="empty">تعذر التحميل.</div>'}
+}
+$("t_all").onclick=()=>{$("t_all").className="on";$("t_mine").className="";$("v_all").style.display="";$("v_mine").style.display="none";load()};
+$("t_mine").onclick=()=>{$("t_mine").className="on";$("t_all").className="";$("v_all").style.display="none";$("v_mine").style.display="";mine()};
+$("addBtn").onclick=()=>$("form").classList.toggle("show");
+$("form").onsubmit=async e=>{e.preventDefault();
+  try{await api("items",{method:"POST",body:{title:$("f_title").value.trim(),category:$("f_cat").value,city:$("f_city").value,descr:$("f_desc").value.trim()}});
+    $("form").reset();$("form").classList.remove("show");$("city").value="";load();toast("تم النشر. جزاك الله خيرا.")}
+  catch(e){toast("تعذر النشر. تأكد من العنوان.")}};
+$("city").onchange=$("cat").onchange=load;
+load();
 </script>
 </body>
 </html>
